@@ -1,0 +1,407 @@
+# ==============================================================================
+# 논문 레플리케이션 데이터 파이프라인 설정
+# 대상 논문: Teng & Chiou (2026), "Forecasting intraday Bitcoin volatility",
+#            Finance Research Letters 114, 110976
+#
+# 모든 설정값은 이 파일에서만 바꾼다. 코드(src/, run_pipeline.py)에는 값을 적지 않는다.
+# 다른 자산·기간에 재사용할 때는 period, market, news, paper_reference 를 고친다.
+# ==============================================================================
+
+# ------------------------------------------------------------------------------
+# 표본 기간 (모두 UTC)
+# ------------------------------------------------------------------------------
+period:
+  start_utc: "2023-11-01 00:00:00"          # 표본 시작 (포함)
+  end_exclusive_utc: "2025-06-30 00:00:00"  # 표본 끝 (미포함) → 2025-06-29 23:59:59 까지 포함
+  test_start_utc: "2025-03-10 00:00:00"     # 테스트 구간 시작 (포함)
+
+# ------------------------------------------------------------------------------
+# 폴더 (프로젝트 루트 기준 상대 경로)
+# ------------------------------------------------------------------------------
+paths:
+  raw_dir: data/raw              # 원본 (내려받은 그대로, 수정 금지)
+  interim_dir: data/interim      # 압축 해제본, 단계별 요약(JSON) 등 중간 산출물
+  processed_dir: data/processed  # 최종 parquet
+  reports_dir: reports           # data_report.md
+
+# ------------------------------------------------------------------------------
+# A. 시장 데이터
+# ------------------------------------------------------------------------------
+market:
+  exchange: binance
+  market_type: spot        # 논문은 현물/선물을 밝히지 않음 → 현물은 사용자가 정한 가정
+  symbol: BTCUSDT          # 논문은 거래쌍을 밝히지 않음 → BTCUSDT 는 사용자가 정한 가정
+  kline_interval: 1m
+  kline_interval_minutes: 1
+
+  # 월별 zip 주소 형식. {year_month} 는 YYYY-MM.
+  url_template: "https://data.binance.vision/data/{market_type}/monthly/klines/{symbol}/{kline_interval}/{symbol}-{kline_interval}-{year_month}.zip"
+  checksum_suffix: ".CHECKSUM"
+  request_timeout_seconds: 120
+  download_max_retries: 3
+
+  # Binance 1분 캔들 CSV 의 열 순서 (파일에 헤더가 없어도 이 이름을 붙인다).
+  # 주의: 아래 열 이름은 코드에서 그대로 참조하므로 순서만 맞추고 이름은 바꾸지 않는다.
+  kline_columns:
+    - open_time
+    - open
+    - high
+    - low
+    - close
+    - volume
+    - close_time
+    - quote_asset_volume
+    - number_of_trades
+    - taker_buy_base_asset_volume
+    - taker_buy_quote_asset_volume
+    - ignore
+  kline_integer_columns: [open_time, close_time, number_of_trades]
+
+  # open_time 자릿수 → 타임스탬프 단위 (현물은 2025-01-01 부터 마이크로초)
+  timestamp_unit_by_digits:
+    13: ms
+    16: us
+
+  block_minutes: 30        # 블록 길이 (분)
+  horizons: [1, 2, 3, 4]   # 예측 시평 h (블록 수)
+
+  # n_obs 가 모자란 블록의 처리 규칙. 사용자가 결정하기 전에는 null (= 보고만 하고 가공하지 않음).
+  incomplete_block_policy: null
+
+  output_file: market_30min.parquet
+
+# ------------------------------------------------------------------------------
+# B. 뉴스 데이터 (CryptoPanic 수집본, CC0)
+# ------------------------------------------------------------------------------
+news:
+  source_name: cryptopanic
+  repository: soheilrahsaz/cryptoNewsDataset
+  # 저장소가 "파일 삭제 후 재업로드" 방식으로 갱신되므로 커밋을 고정한다 (2025-12-04 커밋).
+  commit_sha: a3cac04997702dd5a05c312647e2038b3629caff
+  raw_url_template: "https://raw.githubusercontent.com/{repository}/{commit_sha}/{file_path}"
+  request_timeout_seconds: 300
+  download_max_retries: 3
+
+  # 내려받을 파일과 git blob SHA-1 (고정 커밋의 트리에서 가져온 값, 무결성 검증용)
+  files:
+    - {path: LICENSE, git_blob_sha1: 0e259d42c996742e9e3cba14c677129b2c1b6311}
+    - {path: README.md, git_blob_sha1: 9d7cc60aabf1de467f65bc49799e3e679b2c87e1}
+    - {path: csvOutput/README.md, git_blob_sha1: 2e3cfd49a518e71f9b2c86cafd475ac1ce87e758}
+    - {path: csvOutput/cryptopanic_news.rar, git_blob_sha1: 75be035d32348522828a7ed1729d4cc4b2180b39}
+    - {path: csvOutput/currency.rar, git_blob_sha1: 9e2db29e32ff49ea37887dae40adeb92ee537754}
+    - {path: csvOutput/news__currency.rar, git_blob_sha1: 3bf671e38fcaf88c91246e97c95c84437270346b}
+    - {path: csvOutput/news_currencies_source_joinedResult.rar, git_blob_sha1: 6a835e2e54266877cc60e1da862e487536b9d9b1}
+    - {path: csvOutput/source.rar, git_blob_sha1: a734d586fee4a16d9fa9f6e6d912195b20b27beb}
+    - {path: mysqldump/README.MD, git_blob_sha1: a95e18cea4f6a7d56d9c6df3a74821eb68e4f1ba}
+    - {path: mysqldump/cryptopanic_sqlDump.rar, git_blob_sha1: e0dfe92d60df032d94a540cd308de05c400f686a}
+
+  rar_extractor_command: unrar   # RAR 해제 명령 (sudo apt install -y unrar)
+
+  # --- 압축을 푼 파일의 형식 (B-1 조사로 확인한 내용) -----------------------------
+  # CSV: UTF-8, 첫 줄이 열 이름, 모든 값을 큰따옴표로 감싸고 값 안의 큰따옴표는 두 번 적음,
+  #      값이 없으면 따옴표 없는 NULL.
+  csv_format:
+    encoding: utf-8
+    quote_character: '"'
+    null_token: "NULL"
+  # 표 이름 -> 압축을 푼 CSV 의 경로 (data/interim/<source_name>/<commit_sha>/ 기준)
+  tables:
+    news: csvOutput/cryptopanic_news/cryptopanic_news.csv
+    news_currency: csvOutput/news__currency/news__currency.csv
+    currency: csvOutput/currency/currency.csv
+    source: csvOutput/source/source.csv
+    joined: csvOutput/news_currencies_source_joinedResult/news_currencies_source_joinedResult.csv
+  sql_dump_path: mysqldump/cryptopanic_sqlDump/cryptopanic.sql
+  sql_dump_news_table: cryptopanic_news   # SQL 덤프 안의 기사 표 이름
+
+  # 원본 열 이름 (다른 데이터셋으로 바꿀 때는 여기만 고친다)
+  columns:
+    news_id: id
+    title: title
+    description: description
+    source_id: sourceId
+    source_url: sourceUrl
+    published_at: newsDatetime
+    cryptopanic_url: url
+    acquisition_flag: api          # SQL 덤프에만 있는 열 (CSV 에는 없음)
+    vote_columns: [negative, positive, important, liked, disliked, lol, toxic, saved, comments]
+    link_news_id: newsId
+    link_currency_id: currencyId
+    currency_id: id
+    currency_code: code
+    currency_name: name
+    source_table_id: id
+    source_domain: domain
+    joined_currencies: currencies  # joined 표에서 코인 코드를 쉼표로 이은 열
+  published_at_format: "%Y-%m-%d %H:%M:%S"
+  joined_currencies_separator: ","
+
+  # --- B-1 조사 설정 ------------------------------------------------------------
+  inspection:
+    # 열 이름에 아래 낱말이 들어 있으면 "시각일 수 있는 열"로 보고 보고서에 나열한다
+    time_like_column_keywords: [time, date, created, updated, fetched, crawl, insert]
+    # 발행 시각이 UTC 가 아니라 UTC+N시간 이라면 기간 내 기사 수가 얼마나 달라지는지 본다
+    offset_sensitivity_hours: [-8, -5, -4, 0, 1, 2, 3.5, 5.5, 8, 9]
+    # 하루 기사 수가 이 값 미만이면 "기사가 적은 날"로 센다
+    low_coverage_daily_threshold: 40
+    n_top_source_domains: 10       # 보고서에 싣는 출처 상위 개수
+    # 출처 도메인이 아래 정규식에 맞으면 기사가 아닌 글(Reddit 글, 트윗 등)로 센다 (세기만 하고 빼지 않는다)
+    social_source_domain_patterns: ["^r/", "^@", "reddit\\.com", "twitter\\.com", "^x\\.com$", "youtube\\.com"]
+
+  # --- 보조 근거: cryptopanic 글 번호(수집 순서)와 발행 시각의 일관성 -----------------
+  ingest_order_check:
+    post_id_pattern: "/news/(?:[A-Za-z0-9_-]+/)?(\\d+)/"   # cryptopanic 주소에서 글 번호를 꺼내는 정규식
+    acquisition_flag: "1"            # 기사가 촘촘한 수집 경로만 쓴다 (성긴 구간은 이웃 비교가 무의미)
+    rolling_window_articles: 61      # 이웃으로 보는 기사 수 (앞뒤 30건 + 자신)
+    rolling_min_articles: 21
+    min_articles_per_source: 300     # 출처별 요약에 넣는 최소 기사 수
+    flag_median_minutes: 30          # 출처의 잔차 중앙값이 이 값 이상 벗어나면 보고서에 적는다
+
+  # --- 시간대 근거 수집: 원문 페이지의 발행 시각과 대조 ------------------------------
+  # 원문 페이지가 시간대(Z 또는 +hh:mm)를 붙여 적은 발행 시각을 newsDatetime 과 비교한다.
+  # 받아 온 결과는 data/interim 에 저장하므로 다시 실행해도 같은 결과를 쓴다.
+  timezone_probe:
+    cache_dir_name: timezone_probe
+    # 겨울(서머타임 없음)과 여름(미국·유럽 서머타임)을 모두 넣는다
+    probe_months: ["2023-12", "2024-01", "2024-06", "2024-07", "2024-12", "2025-01", "2025-05"]
+    n_top_domains: 12              # sourceUrl 이 있는 기사 수 기준 상위 도메인 수
+    articles_per_month_and_domain: 1
+    # sourceUrl 이 없는 기사(수집 경로가 다른 기사 포함)는 제목에서 주소를 추정한다.
+    # {slug}: cryptopanic 주소의 제목 부분을 소문자로 바꾼 것, {yyyy}/{mm}/{dd}: 발행 날짜
+    guessed_url_months: ["2025-06"]
+    guessed_url_articles_per_domain: 3
+    guessed_url_templates:
+      ambcrypto.com: "https://ambcrypto.com/{slug}/"
+      livebitcoinnews.com: "https://www.livebitcoinnews.com/{slug}/"
+      crypto-economy.com: "https://crypto-economy.com/{slug}/"
+      cryptoslate.com: "https://cryptoslate.com/{slug}/"
+      finbold.com: "https://finbold.com/{slug}/"
+      cryptopolitan.com: "https://www.cryptopolitan.com/{slug}/"
+      beincrypto.com: "https://beincrypto.com/{slug}/"
+      u.today: "https://u.today/{slug}"
+      dailyhodl.com: "https://dailyhodl.com/{yyyy}/{mm}/{dd}/{slug}/"
+      zycrypto.com: "https://zycrypto.com/{slug}/"
+      newsbtc.com: "https://www.newsbtc.com/news/{slug}/"
+      bitcoinist.com: "https://bitcoinist.com/{slug}/"
+    user_agent: "Mozilla/5.0 (X11; Linux x86_64) research-data-check"
+    request_timeout_seconds: 30
+    request_pause_seconds: 1.0
+    max_response_bytes: 3000000
+    match_tolerance_seconds: 60    # 이 차이 이내면 "일치"로 본다
+    title_match_min_ratio: 0.8     # 추정 주소로 받은 페이지가 같은 기사인지 보는 제목 유사도 하한
+    # 보고서의 시간대 판정 문구를 정하는 기준 (판정은 보고용이며, 확정은 사용자가 한다)
+    verdict:
+      min_verifiable_articles: 30  # 확인 가능한 표본이 이보다 적으면 "확인 불가"
+      min_match_share: 0.9         # 확인 가능한 표본 중 일치 비율이 이 이상이어야 "UTC 로 판단"
+
+  # 발행 시각의 시간대. 사용자가 근거를 확인하고 확정하기 전에는 null.
+  # null 이면 news_process 단계(변환·필터·블록 배정)는 실행을 거부한다.
+  # 확정 후 예: "UTC" 또는 "Asia/Tehran" 같은 IANA 이름.
+  # 2026-11-29 사용자 확정: 원본 표기는 UTC 로 해석한다 (근거: reports/data_report.md 5절).
+  published_at_timezone: "UTC"
+
+  # 사용자 요청: 뉴스 결과 파일에 한국 시각 열을 추가한다 (보기 편하라는 용도).
+  # 블록 배정은 언제나 UTC 시각으로 한다. 이 열은 계산에 쓰지 않는다.
+  local_time_column:
+    timezone: "Asia/Seoul"
+    column_name: published_at_kst
+
+  btc_currency_code: BTC   # 버전 (a) 에서 요구하는 코인 태그
+
+  # --- B-2 결과 파일의 열 -------------------------------------------------------
+  vote_column_prefix: "vote_"        # 투표·라벨 열 이름 앞에 붙인다 (예: vote_positive)
+  coin_list_column: coin_codes       # 연결된 코인 코드 목록 (알파벳순, 중복 없음)
+  # 수집 경로 표시(SQL 덤프의 api 열)를 acquisition_flag 열로 남길지.
+  # 사용자가 따로 정하지 않아 기본값(남김)으로 두었다.
+  keep_acquisition_flag: true
+  keep_source_domain: true           # 출처 도메인 열을 남길지 (특정 출처를 나중에 거를 수 있게)
+
+  output_file_btc: news_articles_btc.parquet
+  output_file_all: news_articles_all.parquet
+  output_file_block_counts: news_block_counts.parquet
+
+# ------------------------------------------------------------------------------
+# D. 뉴스 임베딩 (기사 제목 → 768차원 벡터)
+# ------------------------------------------------------------------------------
+embedding:
+  # 인코딩 대상: news 설정의 결과 파일 가운데 어느 것인가 (값은 news 아래의 키 이름)
+  source_file_key: output_file_all     # (b) 전체 기사 → 이 파일의 모든 기사를 인코딩한다
+  subset_file_key: output_file_btc     # (a) BTC 기사 → 다시 인코딩하지 않고 식별자로 연결되는지만 확인한다
+  source_id_column: news_id            # 기사 파일의 식별자 열
+  article_id_column: article_id        # 임베딩 파일의 식별자 열 이름 (값은 기사 파일의 news_id 와 같다)
+  text_column: title                   # 입력 텍스트: 제목만 쓴다 (description 은 쓰지 않는다)
+  vector_column: embedding             # 임베딩 파일의 벡터 열 이름 (고정 길이 배열 열 1개)
+  embedding_dimension: 768
+  vector_dtype: float32                # 모델이 내는 자료형 그대로 저장한다 (정규화하지 않은 원래 값)
+  max_length: 64                       # 토큰 수 상한 (특수 토큰 포함). 넘는 제목은 뒤를 자른다
+  batch_size: 64                       # 한 번에 모델에 넣는 제목 수
+  device: cpu                          # 실행 장치 (이 환경에는 GPU 가 없다)
+  torch_num_threads: null              # null = torch 기본값. 실제로 쓴 값은 보고서에 기록한다
+
+  # 제목이 비어 있는 기사의 처리 규칙. 그런 기사가 있으면 사용자가 정할 때까지 인코딩하지 않는다.
+  blank_title_policy: null
+
+  # 모델 파일: 고정 revision 의 파일을 data/interim/<model_dir_name>/<인코더>/<revision>/ 에 받고 해시로 대조한다
+  model_dir_name: hf_models
+  file_url_template: "https://huggingface.co/{model_id}/resolve/{revision}/{file_path}"
+  request_timeout_seconds: 600
+  download_max_retries: 3
+
+  output_file_template: "emb_{encoder_name}.parquet"   # data/processed 아래
+  work_dir_name: embedding                             # data/interim 아래 (실행 기록, 대조 결과)
+
+  # 실제로 인코딩할 인코더. 사용자가 CryptoBERT 결과를 확인한 뒤 finbert, finlang 을 추가한다.
+  encoders_to_run: [cryptobert]
+
+  # 제목 점검에서 보고할 토큰 길이 분위수
+  title_check:
+    token_length_quantiles: [0.5, 0.99]
+
+  # 인코더별 설정.
+  #   loader: transformers = AutoModel 로 분류 헤드를 뺀 base 모델을 읽는다
+  #           sentence_transformers = SentenceTransformer 로 읽는다
+  #   pooling: mean_over_non_padding_tokens = 마지막 은닉층에서 attention_mask 로 패딩을 뺀 토큰 평균
+  #            builtin = 모델에 내장된 문장 벡터 추출 방식 그대로
+  #   파일 해시: 일반 파일은 git blob SHA-1, 큰 파일(LFS)은 SHA-256 (모두 고정 revision 의 트리에서 가져온 값)
+  encoders:
+    cryptobert:
+      display_name: CryptoBERT
+      model_id: ElKulako/cryptobert                         # 논문에 모델 ID 가 없어 가정한 값
+      revision: 9e37c910fe87727cb842a9ac55c6388256fe0f15
+      loader: transformers
+      pooling: mean_over_non_padding_tokens
+      tokenizer_files:
+        - {path: config.json, git_blob_sha1: 723dd384da42401971156cac32c4fd15fbd2f9f6}
+        - {path: tokenizer.json, git_blob_sha1: ae7b71057f722dae9b8574855f92736ad85b509d}
+        - {path: tokenizer_config.json, git_blob_sha1: 5c54fd8c7dfa3fe0ea34ce7f9571c72e43154453}
+        - {path: special_tokens_map.json, git_blob_sha1: 06a55849fa69a91e7179d909e373179ff7467d8c}
+        - {path: vocab.json, git_blob_sha1: 4ebe4bb3f3114daf2e4cc349f24873a1175a35d7}
+        - {path: merges.txt, git_blob_sha1: 6636bda4a1fd7a63653dffb22683b8162c8de956}
+      model_files:
+        - {path: model.safetensors, sha256: fe34ba09b3d701ff2b4ee69205e42c8143fcee1f89fe3a0cf10444988634a3c9}
+    finbert:
+      display_name: FinBERT
+      model_id: ProsusAI/finbert                            # 논문에 모델 ID 가 없어 가정한 값
+      revision: 0bc2ac10dda6929bcb1f77ccc43c7ec5c424f031
+      loader: transformers
+      pooling: mean_over_non_padding_tokens
+      tokenizer_files:
+        - {path: config.json, git_blob_sha1: e3d6323dc93e170f3eef66cebb32dbaf4589aee0}
+        - {path: tokenizer_config.json, git_blob_sha1: cd79adc84d3c96daa03456853766c63141aef734}
+        - {path: special_tokens_map.json, git_blob_sha1: e7b0375001f109a6b8873d756ad4f7bbb15fbaa5}
+        - {path: vocab.txt, git_blob_sha1: fb140275c155a9c7c5a3b3e0e77a9e839594a938}
+      model_files:
+        - {path: model.safetensors, sha256: e5897858ff819aad7629b96ce521ae5477952d03634ef5dd30ed2d76357a9f00}
+    finlang:
+      display_name: FinLang
+      model_id: FinLang/finance-embeddings-investopedia
+      revision: 37d7594d02e3d656a241e099e39ac50ab921f999
+      loader: sentence_transformers
+      pooling: builtin
+      # 이 모델에는 L2 정규화 단계(2_Normalize)가 내장되어 있어 "encode 그대로"와 "정규화하지 않은 값으로 저장"이
+      # 서로 맞지 않는다. 사용자가 정할 때까지 null 로 두며, null 이면 이 인코더는 실행하지 않는다.
+      #   true  = 내장 설정 그대로 (길이 1 로 정규화된 벡터)
+      #   false = 정규화 단계만 빼고 첫 토큰 벡터를 그대로 저장
+      keep_builtin_normalization: null
+      tokenizer_files:
+        - {path: config.json, git_blob_sha1: 69280dd0f7eabdde17e6707f9cfb3ad3e927122a}
+        - {path: tokenizer.json, git_blob_sha1: 3c0e6344ec45a9a6e5a621d6711baf109c2d9f87}
+        - {path: tokenizer_config.json, git_blob_sha1: 87037a042c056e895fa5f3faf777a0ec8bb92c49}
+        - {path: special_tokens_map.json, git_blob_sha1: 9bbecc17cabbcbd3112c14d6982b51403b264bfa}
+        - {path: vocab.txt, git_blob_sha1: fb140275c155a9c7c5a3b3e0e77a9e839594a938}
+      model_files:
+        - {path: model.safetensors, sha256: ecf0d5281c65281929bda837f54e8881a0178d9b96743326ddd134bc79bf29ac}
+        - {path: modules.json, git_blob_sha1: 952a9b81c0bfd99800fabf352f69c7ccd46c5e43}
+        - {path: 1_Pooling/config.json, git_blob_sha1: 1b013adee922cdde26976d6e46f4ec75a651dfdf}
+        - {path: sentence_bert_config.json, git_blob_sha1: ea85692bff64b0d1917833c31ddbca8ab10f5455}
+        - {path: config_sentence_transformers.json, git_blob_sha1: 7fd4445b9b76d362caafa6b5cb8ff405cf09d705}
+
+  # 임베딩 검증
+  verification:
+    expected_source_articles: 66723      # (b) 전체 기사 수
+    expected_subset_articles: 19394      # (a) BTC 기사 수
+    # (iii) 파이프라인 코드를 쓰지 않는 별도 스크립트로 일부 기사를 다시 인코딩해 대조한다.
+    # 표본은 난수 대신 sha256("<salt>:<기사 id>") 가 작은 순서로 고른다 (다시 실행해도 같은 기사).
+    independent_script: scripts/check_embedding_sample.py
+    n_sample_articles: 50
+    sample_selection_salt: "newscma-embedding-check"
+    max_abs_difference_tolerance: 1.0e-5
+    # (vii) 임베딩 단계를 넣기 전(2026-11-30)의 결과 파일 해시. 이 단계가 기존 산출물을 바꾸지 않았는지 대조한다.
+    protected_file_sha256:
+      market_30min.parquet: 13aa4943ebb1782a3c67f319dbe35f0412150269a1439d7ef8c1675b1ba3a5e6
+      news_articles_btc.parquet: 5470567acab98da6b2326f53fb0cec27723dc83c6874e2ffeb337760dfc25b24
+      news_articles_all.parquet: 9b9fca5dcce967935674e924999956dba41040be573760a59ee2012d9d981361
+      news_block_counts.parquet: 046bb6739dcac85e6ae6b6f9c1296a018510f471ebdd08741e0528c0f8a9f68b
+
+# ------------------------------------------------------------------------------
+# 논문 기준값 (비교용)
+# ------------------------------------------------------------------------------
+paper_reference:
+  citation: "Teng & Chiou (2026), Finance Research Letters 114, 110976"
+
+  # Table 1: 기술통계. 값의 순서는 statistics 와 같다.
+  table_1:
+    statistics: [mean, std, min, median, max, skewness, excess_kurtosis]
+    values:
+      log_rv: [-11.83, 1.16, -19.10, -11.87, -6.15, 0.09, 0.70]   # 사용자 지시: y_1 행과 같은 값
+      y_1: [-11.83, 1.16, -19.10, -11.87, -6.15, 0.09, 0.70]
+      y_2: [-11.07, 1.11, -16.30, -11.11, -5.95, 0.14, 0.57]
+      y_3: [-10.64, 1.09, -15.89, -10.67, -5.83, 0.14, 0.51]
+      y_4: [-10.32, 1.07, -15.06, -10.36, -5.70, 0.14, 0.47]
+
+  # Table 4: 블록당 기사 수 분포 (전체 표본, %). CryptoPanic + Bitget 합산 64,099건 기준.
+  table_4:
+    n_articles_total: 64099
+    sources: [CryptoPanic, Bitget]
+    full_sample_percent:
+      "0": 25.71
+      "1": 23.63
+      "2": 17.15
+      "3": 11.56
+      "4": 7.92
+      "5": 5.26
+      "6-10": 7.65
+      ">=11": 1.11
+
+# ------------------------------------------------------------------------------
+# C. 검증 기준
+# ------------------------------------------------------------------------------
+validation:
+  expected_total_blocks: 29136
+  expected_test_blocks: 5376
+
+  # 입력 변수·타깃을 원본 1분 캔들에서 다른 방식으로 다시 계산해 저장값과 대조할 때의 허용 오차.
+  # 기준: 열마다 (가장 큰 |저장값 − 재계산값|) ÷ (그 열 절댓값의 중앙값). 더하는 순서가 달라 생기는
+  # 부동소수점 오차만 허용하려는 값이다. 넘으면 "추가 검증 필요"로 표시한다.
+  market_recheck_relative_tolerance: 1.0e-9
+  # 보고서에 기술통계를 싣는 입력 변수 (논문 기준값이 없어 판정은 하지 않는다)
+  input_summary_columns: [rv, bv, ret, vol, log_rv, log_bv]
+
+  # Table 1 비교의 허용 오차 (|우리 값 − 논문 값|). 넘으면 "추가 검증 필요"로 표시한다.
+  table_1_tolerance:
+    mean: 0.05
+    std: 0.05
+    median: 0.05
+    skewness: 0.10
+    excess_kurtosis: 0.10
+  # 판정에 쓰지 않고 참고로만 싣는 통계량 (단일 관측치라 거래소·상품에 따라 달라짐)
+  table_1_reference_only_statistics: [min, max]
+  # 허용 오차를 넘었을 때 보고서에 함께 적는 원인 후보
+  table_1_mismatch_cause_candidates:
+    - "현물/선물 차이: 논문이 현물인지 선물(무기한 포함)인지 밝히지 않았다."
+    - "거래쌍·거래소 차이: 논문이 거래쌍(BTCUSDT/BTCUSD 등)과 거래소를 밝히지 않았다."
+    - "원천 데이터 차이: 논문은 '1분 체결 데이터'라고만 적었다. 1분 캔들 종가가 아니라 체결가·중간값 등을 썼을 수 있다."
+    - "빠진 분 처리 차이: 빠진 1분 관측의 보간·삭제 규칙이 다를 수 있다."
+    - "표본 정의 차이: 기술통계를 낸 행 범위(기간 끝 타깃 처리, 결측 블록 제외 여부)가 다를 수 있다."
+    - "통계량 정의 차이: 왜도·첨도의 표본 보정 여부가 다를 수 있다."
+
+  # Table 4 형식의 기사 수 구간 (max 가 null 이면 상한 없음)
+  news_count_bins:
+    - {label: "0", min: 0, max: 0}
+    - {label: "1", min: 1, max: 1}
+    - {label: "2", min: 2, max: 2}
+    - {label: "3", min: 3, max: 3}
+    - {label: "4", min: 4, max: 4}
+    - {label: "5", min: 5, max: 5}
+    - {label: "6-10", min: 6, max: 10}
+    - {label: ">=11", min: 11, max: null}

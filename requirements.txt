@@ -1,0 +1,14 @@
+# 재현을 위해 버전을 고정한다 (Python 3.12 기준).
+numpy==2.5.5
+pandas==3.1.1
+pyarrow==26.0.1
+PyYAML==6.0.4
+requests==2.34.2
+
+# 아래는 임베딩 단계(--stage embed)에만 필요하다. torch 는 CPU 용 빌드를 쓴다 (이 환경에는 GPU 가 없다).
+--extra-index-url https://download.pytorch.org/whl/cpu
+torch==2.15.0+cpu
+transformers==5.24.1
+sentence-transformers==6.3.0
+tokenizers==0.23.3
+safetensors==0.8.0
