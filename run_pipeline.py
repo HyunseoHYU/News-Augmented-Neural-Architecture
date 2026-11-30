@@ -11,9 +11,9 @@
     validate      C. 검증 (시장: 블록 수·Table 1·입력 변수와 타깃의 재계산 대조, 뉴스: Table 4 형식의 블록당 기사 수 분포)
     embed         D. 뉴스 임베딩 (제목 점검 → 인코더별 인코딩 → 임베딩 검증). 기존 결과 파일은 읽기만 한다
     report        지금까지의 단계 요약으로 reports/data_report.md 를 다시 만든다
-    all           위 단계를 순서대로 실행하되, 사용자 결정이 필요한 지점에서 멈춘다
+    all           위 단계를 순서대로 실행하되, 연구자의 결정이 필요한 지점에서 멈춘다
 
-종료 코드: 0 = 끝까지 실행, 2 = 사용자 조치·결정이 필요해 멈춤 (보고서는 그때까지의 내용으로 만든다)
+종료 코드: 0 = 끝까지 실행, 2 = 연구자의 조치·결정이 필요해 멈춤 (보고서는 그때까지의 내용으로 만든다)
 """
 
 from __future__ import annotations
@@ -43,7 +43,7 @@ from src.validation import run_market_validation, run_news_validation  # noqa: E
 logger = logging.getLogger("run_pipeline")
 
 STAGE_NAMES = ["market", "news_inspect", "news_process", "validate", "embed", "report", "all"]
-# 사용자 조치가 필요해 멈췄을 때의 종료 코드 (오류 종료 1 과 구분한다)
+# 연구자의 조치가 필요해 멈췄을 때의 종료 코드 (오류 종료 1 과 구분한다)
 EXIT_CODE_USER_ACTION_REQUIRED = 2
 
 
@@ -194,7 +194,7 @@ def main() -> None:
         if arguments.stage in ("news_inspect", "all"):
             run_news_inspect_stage(config)
         if arguments.stage in ("news_process", "all"):
-            # 정지 지점: 시간대를 사용자가 확정하기 전에는 이 단계가 실행을 거부한다
+            # 정지 지점: 시간대를 연구자가 확정하기 전에는 이 단계가 실행을 거부한다
             run_news_process_stage(config)
         if arguments.stage in ("validate", "all"):
             if has_news_outputs(config):
@@ -213,7 +213,7 @@ def main() -> None:
     if arguments.stage in ("report", "all"):
         run_report_stage(config)
     if required_action is not None:
-        logger.warning("정지 — 사용자 조치 필요: %s", required_action)
+        logger.warning("정지 — 연구자 조치 필요: %s", required_action)
         sys.exit(EXIT_CODE_USER_ACTION_REQUIRED)
 
 

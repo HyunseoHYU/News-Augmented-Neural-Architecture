@@ -29,8 +29,8 @@ paths:
 # ------------------------------------------------------------------------------
 market:
   exchange: binance
-  market_type: spot        # 논문은 현물/선물을 밝히지 않음 → 현물은 사용자가 정한 가정
-  symbol: BTCUSDT          # 논문은 거래쌍을 밝히지 않음 → BTCUSDT 는 사용자가 정한 가정
+  market_type: spot        # 논문은 현물/선물을 밝히지 않음 → 현물은 연구자가 정한 가정
+  symbol: BTCUSDT          # 논문은 거래쌍을 밝히지 않음 → BTCUSDT 는 연구자가 정한 가정
   kline_interval: 1m
   kline_interval_minutes: 1
 
@@ -65,7 +65,7 @@ market:
   block_minutes: 30        # 블록 길이 (분)
   horizons: [1, 2, 3, 4]   # 예측 시평 h (블록 수)
 
-  # n_obs 가 모자란 블록의 처리 규칙. 사용자가 결정하기 전에는 null (= 보고만 하고 가공하지 않음).
+  # n_obs 가 모자란 블록의 처리 규칙. 연구자가 결정하기 전에는 null (= 보고만 하고 가공하지 않음).
   incomplete_block_policy: null
 
   output_file: market_30min.parquet
@@ -189,18 +189,18 @@ news:
     max_response_bytes: 3000000
     match_tolerance_seconds: 60    # 이 차이 이내면 "일치"로 본다
     title_match_min_ratio: 0.8     # 추정 주소로 받은 페이지가 같은 기사인지 보는 제목 유사도 하한
-    # 보고서의 시간대 판정 문구를 정하는 기준 (판정은 보고용이며, 확정은 사용자가 한다)
+    # 보고서의 시간대 판정 문구를 정하는 기준 (판정은 보고용이며, 확정은 연구자가 한다)
     verdict:
       min_verifiable_articles: 30  # 확인 가능한 표본이 이보다 적으면 "확인 불가"
       min_match_share: 0.9         # 확인 가능한 표본 중 일치 비율이 이 이상이어야 "UTC 로 판단"
 
-  # 발행 시각의 시간대. 사용자가 근거를 확인하고 확정하기 전에는 null.
+  # 발행 시각의 시간대. 연구자가 근거를 확인하고 확정하기 전에는 null.
   # null 이면 news_process 단계(변환·필터·블록 배정)는 실행을 거부한다.
   # 확정 후 예: "UTC" 또는 "Asia/Tehran" 같은 IANA 이름.
-  # 2026-11-29 사용자 확정: 원본 표기는 UTC 로 해석한다 (근거: reports/data_report.md 5절).
+  # 2026-11-29 연구자 확정: 원본 표기는 UTC 로 해석한다 (근거: reports/data_report.md 5절).
   published_at_timezone: "UTC"
 
-  # 사용자 요청: 뉴스 결과 파일에 한국 시각 열을 추가한다 (보기 편하라는 용도).
+  # 연구자 결정: 뉴스 결과 파일에 한국 시각 열을 추가한다 (보기 편하라는 용도).
   # 블록 배정은 언제나 UTC 시각으로 한다. 이 열은 계산에 쓰지 않는다.
   local_time_column:
     timezone: "Asia/Seoul"
@@ -212,7 +212,7 @@ news:
   vote_column_prefix: "vote_"        # 투표·라벨 열 이름 앞에 붙인다 (예: vote_positive)
   coin_list_column: coin_codes       # 연결된 코인 코드 목록 (알파벳순, 중복 없음)
   # 수집 경로 표시(SQL 덤프의 api 열)를 acquisition_flag 열로 남길지.
-  # 사용자가 따로 정하지 않아 기본값(남김)으로 두었다.
+  # 연구자가 따로 정하지 않아 기본값(남김)으로 두었다.
   keep_acquisition_flag: true
   keep_source_domain: true           # 출처 도메인 열을 남길지 (특정 출처를 나중에 거를 수 있게)
 
@@ -238,7 +238,7 @@ embedding:
   device: cpu                          # 실행 장치 (이 환경에는 GPU 가 없다)
   torch_num_threads: null              # null = torch 기본값. 실제로 쓴 값은 보고서에 기록한다
 
-  # 제목이 비어 있는 기사의 처리 규칙. 그런 기사가 있으면 사용자가 정할 때까지 인코딩하지 않는다.
+  # 제목이 비어 있는 기사의 처리 규칙. 그런 기사가 있으면 연구자가 정할 때까지 인코딩하지 않는다.
   blank_title_policy: null
 
   # 모델 파일: 고정 revision 의 파일을 data/interim/<model_dir_name>/<인코더>/<revision>/ 에 받고 해시로 대조한다
@@ -250,7 +250,7 @@ embedding:
   output_file_template: "emb_{encoder_name}.parquet"   # data/processed 아래
   work_dir_name: embedding                             # data/interim 아래 (실행 기록, 대조 결과)
 
-  # 실제로 인코딩할 인코더. 사용자가 CryptoBERT 결과를 확인한 뒤 finbert, finlang 을 추가한다.
+  # 실제로 인코딩할 인코더. 연구자가 CryptoBERT 결과를 확인한 뒤 finbert, finlang 을 추가한다.
   encoders_to_run: [cryptobert]
 
   # 제목 점검에서 보고할 토큰 길이 분위수
@@ -299,7 +299,7 @@ embedding:
       loader: sentence_transformers
       pooling: builtin
       # 이 모델에는 L2 정규화 단계(2_Normalize)가 내장되어 있어 "encode 그대로"와 "정규화하지 않은 값으로 저장"이
-      # 서로 맞지 않는다. 사용자가 정할 때까지 null 로 두며, null 이면 이 인코더는 실행하지 않는다.
+      # 서로 맞지 않는다. 연구자가 정할 때까지 null 로 두며, null 이면 이 인코더는 실행하지 않는다.
       #   true  = 내장 설정 그대로 (길이 1 로 정규화된 벡터)
       #   false = 정규화 단계만 빼고 첫 토큰 벡터를 그대로 저장
       keep_builtin_normalization: null
@@ -343,7 +343,7 @@ paper_reference:
   table_1:
     statistics: [mean, std, min, median, max, skewness, excess_kurtosis]
     values:
-      log_rv: [-11.83, 1.16, -19.10, -11.87, -6.15, 0.09, 0.70]   # 사용자 지시: y_1 행과 같은 값
+      log_rv: [-11.83, 1.16, -19.10, -11.87, -6.15, 0.09, 0.70]   # 연구자 결정: y_1 행과 같은 값
       y_1: [-11.83, 1.16, -19.10, -11.87, -6.15, 0.09, 0.70]
       y_2: [-11.07, 1.11, -16.30, -11.11, -5.95, 0.14, 0.57]
       y_3: [-10.64, 1.09, -15.89, -10.67, -5.83, 0.14, 0.51]

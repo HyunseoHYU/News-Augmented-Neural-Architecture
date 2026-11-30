@@ -1,6 +1,6 @@
 """B-2 (앞부분). 뉴스 기사를 UTC 로 변환하고, 기간으로 거르고, 중복을 없애 기사 표를 만드는 모듈.
 
-사용자가 발행 시각의 시간대를 확정한 뒤에만 실행된다 (pipeline_gates.require_confirmed_timezone).
+연구자가 발행 시각의 시간대를 확정한 뒤에만 실행된다 (pipeline_gates.require_confirmed_timezone).
 """
 
 from __future__ import annotations

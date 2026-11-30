@@ -143,7 +143,7 @@ def encode_with_encoder(
     ):
         raise NotImplementedError(
             f"인코더 {encoder_name}: loader={encoder_config['loader']}, pooling={encoder_config['pooling']} "
-            "조합은 아직 구현하지 않았습니다 (사용자 결정 뒤 3단계에서 추가)."
+            "조합은 아직 구현하지 않았습니다 (연구자의 결정 뒤 3단계에서 추가)."
         )
     model_dir = get_model_dir(config, project_root, encoder_name)
     tokenizer = load_tokenizer(model_dir)
@@ -293,7 +293,7 @@ def run_embedding_stage(config: dict[str, Any], project_root: Path) -> dict[str,
     embedding_config = config["embedding"]
     news_config = config["news"]
     processed_dir = resolve_project_path(project_root, config["paths"]["processed_dir"])
-    # 실행하려는 인코더 가운데 사용자 결정이 빈 것이 있으면 아무것도 하기 전에 멈춘다
+    # 실행하려는 인코더 가운데 연구자의 결정이 빈 것이 있으면 아무것도 하기 전에 멈춘다
     require_encoder_decisions(config)
 
     # 0) 사전 점검: 1분 캔들이 모자란 시장 블록

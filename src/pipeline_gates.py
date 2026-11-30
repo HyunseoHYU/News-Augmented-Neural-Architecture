@@ -1,4 +1,4 @@
-"""사용자의 조치나 결정이 있어야 다음 단계로 갈 수 있는 지점(정지 지점)을 표현하는 모듈."""
+"""연구자의 조치나 결정이 있어야 다음 단계로 갈 수 있는 지점(정지 지점)을 표현하는 모듈."""
 
 from __future__ import annotations
 
@@ -6,14 +6,14 @@ from typing import Any
 
 
 class UserActionRequired(RuntimeError):
-    """사용자가 무언가를 설치·확인·결정해야 파이프라인을 이어갈 수 있을 때 내는 예외.
+    """연구자가 무언가를 설치·확인·결정해야 파이프라인을 이어갈 수 있을 때 내는 예외.
 
     코드의 오류가 아니라 의도된 정지이므로, 진입점에서 잡아 안내문만 보여주고 끝낸다.
     """
 
 
 def require_confirmed_timezone(config: dict[str, Any]) -> str:
-    """사용자가 확정한 발행 시각의 시간대를 돌려준다. 아직 비어 있으면 정지한다.
+    """연구자가 확정한 발행 시각의 시간대를 돌려준다. 아직 비어 있으면 정지한다.
 
     뉴스의 변환·필터·블록 배정 단계는 반드시 이 함수를 먼저 불러야 한다.
     """
@@ -49,7 +49,7 @@ def require_blank_title_policy(config: dict[str, Any], n_blank_titles: int) -> N
 
 
 def require_encoder_decisions(config: dict[str, Any]) -> None:
-    """실행하려는 인코더 가운데 사용자의 결정이 비어 있는 것이 있으면 정지한다.
+    """실행하려는 인코더 가운데 연구자의 결정이 비어 있는 것이 있으면 정지한다.
 
     지금은 내장 정규화 단계가 있는 인코더(FinLang)의 keep_builtin_normalization 이 해당한다.
     """

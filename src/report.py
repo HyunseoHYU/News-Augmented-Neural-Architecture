@@ -124,13 +124,13 @@ def build_status_section(
     if news_config["published_at_timezone"] is None:
         lines.append(
             "**정지 지점:** `config.yaml` 의 `news.published_at_timezone` 이 비어 있다. "
-            "사용자가 5절의 시간대 근거를 확인하고 값을 정하기 전에는 B-2(변환·필터)로 넘어가지 않는다. "
+            "연구자가 5절의 시간대 근거를 확인하고 값을 정하기 전에는 B-2(변환·필터)로 넘어가지 않는다. "
             "6절의 기사 수는 모두 UTC 라고 가정한 잠정 수치다."
         )
     else:
         lines.append(
-            f"발행 시각의 시간대는 사용자가 `{news_config['published_at_timezone']}` 로 확정했다. "
-            f"뉴스 결과 파일에는 사용자 요청으로 현지 시각 열 `{news_config['local_time_column']['column_name']}` "
+            f"발행 시각의 시간대는 연구자가 `{news_config['published_at_timezone']}` 로 확정했다. "
+            f"뉴스 결과 파일에는 연구자의 결정으로 현지 시각 열 `{news_config['local_time_column']['column_name']}` "
             f"({news_config['local_time_column']['timezone']})을 함께 넣었다."
         )
     lines.append("")
@@ -223,7 +223,7 @@ def build_market_section(market_summary: dict[str, Any], config: dict[str, Any])
     lines.append(
         f"- 대상: {market_config['exchange']} {market_summary['market_type']} "
         f"{market_summary['symbol']} {market_config['kline_interval']} 캔들 "
-        f"(현물 {market_summary['symbol']} 은 사용자의 가정이다)"
+        f"(현물 {market_summary['symbol']} 은 연구자의 가정이다)"
     )
     lines.append(f"- 결과 파일: `{market_summary['output_file']}` ({format_count(market_summary['n_blocks'])}행)")
     lines.append(
@@ -286,7 +286,7 @@ def build_market_section(market_summary: dict[str, Any], config: dict[str, Any])
             )
         )
         lines.append("")
-        lines.append("가격 보간이나 블록 삭제는 하지 않았다. 처리 규칙은 사용자의 결정을 기다린다.")
+        lines.append("가격 보간이나 블록 삭제는 하지 않았다. 처리 규칙은 연구자의 결정을 기다린다.")
     else:
         lines.append("- 불완전 블록이 없으므로 가격 보간·블록 삭제 규칙을 정할 일이 없다. 아무 처리도 하지 않았다.")
     lines.append("")
@@ -618,7 +618,7 @@ def build_timezone_section(
     ingest_order = inspection_summary["provisional_ingest_order_consistency_if_utc"]
 
     lines = ["## 5. 발행 시각의 시간대 판단 근거", ""]
-    lines.append(f"**판정: {verdict}.** 사용자의 확인을 기다린다 (확인 전에는 변환·필터를 하지 않는다).")
+    lines.append(f"**판정: {verdict}.** 연구자의 확인을 기다린다 (확인 전에는 변환·필터를 하지 않는다).")
     lines.append("")
     lines.append(
         f"판정 규칙(설정값): 확인 가능한 표본이 {probe_config['verdict']['min_verifiable_articles']}건 이상이고, "
@@ -961,7 +961,7 @@ def build_news_process_section(process_summary: dict[str, Any] | None, config: d
     """B-2. 뉴스 처리 결과: 건수의 흐름, 누출 확인, 결과 파일과 열."""
     lines = ["## 7. B-2. 뉴스 처리 결과", ""]
     if process_summary is None:
-        lines.extend(["아직 하지 않음 (발행 시각의 시간대를 사용자가 확정한 뒤에 실행한다).", ""])
+        lines.extend(["아직 하지 않음 (발행 시각의 시간대를 연구자가 확정한 뒤에 실행한다).", ""])
         return lines
     local_time = process_summary["local_time_column"]
     version_all = process_summary["version_all"]
@@ -1101,24 +1101,24 @@ def build_news_validation_section(news_validation_summary: dict[str, Any] | None
 def build_assumption_section(
     config: dict[str, Any], summaries: dict[str, dict[str, Any] | None]
 ) -> list[str]:
-    """내가 정한 가정과 사용자가 정한 사항의 목록."""
+    """구현 과정에서 정한 가정과 연구자가 정한 사항의 목록."""
     market_config = config["market"]
     validation_config = config["validation"]
     tolerance = validation_config["table_1_tolerance"]
     news_config = config["news"]
-    lines = ["## 9. 가정 목록", "", "### 9.1 사용자가 정한 것", ""]
+    lines = ["## 9. 가정 목록", "", "### 9.1 연구자가 정한 것", ""]
     lines.extend(
         [
-            f"- 시장 데이터는 {market_config['exchange']} {market_config['market_type']} {market_config['symbol']} (사용자의 가정).",
+            f"- 시장 데이터는 {market_config['exchange']} {market_config['market_type']} {market_config['symbol']} (연구자의 가정).",
             "- 기간 끝 타깃은 NaN 으로 두지 않고 기간 밖(2025-06-30) 데이터로 채우며, 그런 행에 `target_uses_post_period` 표시를 단다. 블록 격자는 그대로 둔다.",
             "- Table 1 기준값은 config 에 넣고, 허용 오차를 넘으면 \"추가 검증 필요\"로 표시하고 원인 후보를 적는다.",
-            "- 불완전 블록의 처리 규칙과 발행 시각의 시간대는 사용자가 정한다.",
+            "- 불완전 블록의 처리 규칙과 발행 시각의 시간대는 연구자가 정한다.",
             f"- 발행 시각의 시간대: `{news_config['published_at_timezone']}`"
-            + (" (아직 확정 전)" if news_config["published_at_timezone"] is None else " (사용자 확정)")
+            + (" (아직 확정 전)" if news_config["published_at_timezone"] is None else " (연구자 확정)")
             + f". 뉴스 결과 파일에 현지 시각 열 `{news_config['local_time_column']['column_name']}` "
             f"({news_config['local_time_column']['timezone']})을 추가한다. 이 열은 보기 위한 것이고 블록 배정은 UTC 시각으로 한다.",
             "",
-            "### 9.2 내가 정한 것 (승인받은 기본값)",
+            "### 9.2 구현 과정에서 정한 것 (연구자가 승인한 기본값)",
             "",
             "- 캔들은 open_time 기준으로 블록에 넣는다. 블록은 [hh:00, hh:30), [hh:30, hh+1:00) 이다.",
             "- 1분 로그수익률은 직전 캔들 종가 대비로, 블록 경계를 넘어 이어서 계산한다. 기간 첫 분은 2023-10-31 23:59 종가를 쓴다.",
@@ -1162,8 +1162,8 @@ def build_assumption_section(
 
 
 def build_decision_section(config: dict[str, Any], summaries: dict[str, dict[str, Any] | None]) -> list[str]:
-    """사용자의 결정이 필요한 항목."""
-    lines = ["## 10. 사용자의 결정이 필요한 항목", ""]
+    """연구자의 결정이 필요한 항목."""
+    lines = ["## 10. 연구자의 결정이 필요한 항목", ""]
     item_number = 1
     if config["news"]["published_at_timezone"] is None:
         lines.append(
@@ -1225,8 +1225,8 @@ def build_decision_section(config: dict[str, Any], summaries: dict[str, dict[str
     if item_number == 1:
         lines.append("지금 기다리는 결정이 없다.")
     if default_lines and is_processed:
-        # 처리 후: 사용자가 따로 정하지 않아 기본값으로 처리한 항목을 밝혀 둔다
-        lines.extend(["", "아래는 사용자가 따로 정하지 않아 **기본값으로 처리한 항목**이다. 바꾸려면 config 를 고치고 다시 실행한다.", ""])
+        # 처리 후: 연구자가 따로 정하지 않아 기본값으로 처리한 항목을 밝혀 둔다
+        lines.extend(["", "아래는 연구자가 따로 정하지 않아 **기본값으로 처리한 항목**이다. 바꾸려면 config 를 고치고 다시 실행한다.", ""])
         lines.extend(f"- {default_line}" for default_line in default_lines)
     lines.append("")
     return lines
@@ -1256,7 +1256,7 @@ def build_embedding_precheck_lines(market_precheck: dict[str, Any], config: dict
                 [[block["block_start_utc"], block["n_obs"]] for block in market_precheck["incomplete_blocks"]],
             )
         )
-        lines.extend(["", "처리 방법은 정하지 않았다. 사용자의 결정을 기다린다.", ""])
+        lines.extend(["", "처리 방법은 정하지 않았다. 연구자의 결정을 기다린다.", ""])
     else:
         lines.extend(["해당 블록이 없어 적을 날짜와 캔들 개수가 없다 (2.3절과 같은 결과다). 아무 처리도 하지 않았다.", ""])
     return lines
@@ -1439,7 +1439,7 @@ def build_embedding_section(embedding_summary: dict[str, Any] | None, config: di
 def build_embedding_assumption_lines(
     config: dict[str, Any], summaries: dict[str, dict[str, Any] | None]
 ) -> list[str]:
-    """9.5 임베딩 단계의 가정: 논문에 없어 정한 값과, 구현하면서 내가 정한 것."""
+    """9.5 임베딩 단계의 가정: 논문에 없어 정한 값과, 구현하면서 정한 것."""
     embedding_config = config["embedding"]
     encoders = embedding_config["encoders"]
     verification_config = embedding_config["verification"]
@@ -1452,7 +1452,7 @@ def build_embedding_assumption_lines(
     return [
         "### 9.5 임베딩 단계의 가정",
         "",
-        "논문에 명시되지 않아 사용자가 정한 것:",
+        "논문에 명시되지 않아 연구자가 정한 것:",
         "",
         f"- CryptoBERT 의 모델 ID: 논문에 명시되지 않음 → `{encoders['cryptobert']['model_id']}` 로 가정.",
         f"- FinBERT 의 모델 ID: 논문에 명시되지 않음 → `{encoders['finbert']['model_id']}` 로 가정.",
@@ -1461,7 +1461,7 @@ def build_embedding_assumption_lines(
         f"- 입력 텍스트: 논문에 명시되지 않음 → 제목만 사용{description_note}.",
         f"- max_length = {embedding_config['max_length']}.",
         "",
-        "구현하면서 내가 정한 것:",
+        "구현하면서 정한 것:",
         "",
         "- 모델 revision 은 2026-11-30 시점 main 의 commit 으로 고정했다 (config 에 적은 값).",
         "- 토큰 평균에는 문장 앞뒤의 특수 토큰도 들어간다 (attention_mask 가 1 인 모든 자리). max_length 는 특수 토큰을 포함한 수다.",

@@ -164,7 +164,7 @@ def load_market_blocks(config: dict[str, Any], processed_dir: Path) -> pd.DataFr
     needed_columns.add(section["article_count_column"])
     for column_name in sorted(needed_columns):
         if block_df[column_name].isna().any():
-            # 결측을 어떻게 다룰지는 사용자가 정할 일이므로 임의로 채우거나 빼지 않고 멈춘다
+            # 결측을 어떻게 다룰지는 연구자가 정할 일이므로 임의로 채우거나 빼지 않고 멈춘다
             raise ValueError(f"블록 표의 {column_name} 열에 결측이 있습니다. 처리 규칙을 정해야 합니다.")
     return block_df
 
@@ -1102,7 +1102,7 @@ def write_report(
         "",
         "논문은 Fig. 5 를 어떻게 그렸는지(점의 단위, 표본, 전처리, 투영 설정) 밝히지 않았다. 아래는 모두 가정이다.",
         "",
-        "### 7.1 사용자가 정한 것",
+        "### 7.1 연구자가 정한 것",
         "",
         "- 점의 단위: 뉴스는 기사 1건, 수치는 30분 블록 1개. 보조로 블록 안 기사 벡터를 평균한 블록 벡터(기사가 있는 블록만).",
         f"- 색: 기사가 속한 블록의 `{color_target}`(다음 블록의 로그 RV)를 10분위 구간으로 나눈다. 보조로 같은 블록의 "
@@ -1122,7 +1122,7 @@ def write_report(
         "- 대안해석의 비교 대상은 블록당 기사 수, 시간대(UTC 시), 출처 상위 5개.",
         "- 판정 기준 세 가지와 그 문턱값.",
         "",
-        "### 7.2 구현하면서 내가 정한 것",
+        "### 7.2 구현하면서 정한 것",
         "",
         "- **기사 집합**: 임베딩이 있는 (b) 전체 기사 66,723건을 쓴다 (BTC 태그 기사만 고르지 않는다). 논문도 출처를 "
         "가리지 않고 합쳐 썼다.",
