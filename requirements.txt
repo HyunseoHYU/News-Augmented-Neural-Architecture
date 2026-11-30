@@ -12,3 +12,7 @@ transformers==5.24.1
 sentence-transformers==6.3.0
 tokenizers==0.23.3
 safetensors==0.8.0
+
+# 아래는 분석 스크립트(scripts/fig5_projection.py)에만 필요하다.
+umap-learn==0.6.0
+matplotlib==3.11.2

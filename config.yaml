@@ -405,3 +405,82 @@ validation:
     - {label: "5", min: 5, max: 5}
     - {label: "6-10", min: 6, max: 10}
     - {label: ">=11", min: 11, max: null}
+
+# ------------------------------------------------------------------------------
+# 분석: 논문 Fig. 5 (저차원 투영) 확인
+# scripts/fig5_projection.py 만 이 절을 읽는다. 파이프라인 단계(run_pipeline.py)는 쓰지 않는다.
+# 논문은 Fig. 5 의 작성 방법(점의 단위, 표본, 전처리, 투영 설정)을 밝히지 않았으므로 아래 값은 모두 가정이다.
+# ------------------------------------------------------------------------------
+fig5_projection:
+  # 입력 (data/processed 아래의 기존 파일을 읽기만 한다)
+  market_block_column: block_start_utc     # 시장 파일의 블록 식별 열
+  article_block_column: block_start_utc    # 기사 파일에서 기사가 속한 블록을 가리키는 열
+  test_flag_column: is_test_period         # 테스트 구간(2025-03-10 이후) 표시 열
+  article_count_column: n_news_all         # 블록당 기사 수 (기사 수 파일의 열)
+  source_column: source_domain             # 기사 출처 열
+
+  # 행(row)의 순서. 임베딩 파일이 아직 없는 인코더의 행은 "미생성"으로 비워 둔다.
+  encoder_rows: [cryptobert, finbert, finlang]
+  numeric_rows:
+    - {name: numeric_a, label: "수치(A) 전체", label_en: "Numeric (A): all", columns: [log_rv, log_bv, ret, vol]}
+    # (B) 는 RV 계열(log_rv, log_bv)을 뺀 수치 입력과의 비교다. 판정에는 쓰지 않는다.
+    - {name: numeric_b, label: "수치(B) RV 계열 제외", label_en: "Numeric (B): no RV inputs", columns: [ret, vol]}
+
+  # 색과 지표의 기준 변수. 색은 전체 블록 기준의 10분위 구간으로 나눈다.
+  color_target: y_1                # 주: 다음 블록의 로그 RV (논문 Fig. 5 색 막대의 log RV_{t+1})
+  auxiliary_color_target: log_rv   # 보조: 같은 블록의 로그 RV
+  n_color_bins: 10
+
+  # 표본: sha256("<salt>:<식별자>") 가 작은 순서로 n_sample 개 (난수를 쓰지 않는다)
+  n_sample: 10000
+  sample_salt: fig5_projection
+
+  # 투영. random_state 는 "난수 미사용" 규칙의 예외다 (UMAP 과 t-SNE 는 초기화·최적화에 난수가 필요하다).
+  pca: {n_components: 2, svd_solver: full}
+  umap:
+    n_neighbors: 15
+    min_dist: 0.1
+    metric_embedding: cosine
+    metric_numeric: euclidean
+    random_state: 0
+  tsne:
+    perplexity: 30
+    init: pca
+    random_state: 0
+
+  # 이웃 점수: 2차원 좌표의 k 최근접 이웃 평균으로 예측. 겹(fold)은 해시 순서를 n_folds 로 나눈 나머지로 정한다.
+  neighbor_score: {k: 15, n_folds: 5}
+
+  # 선형 탐침: 릿지 회귀. 정칙화 강도는 학습 구간 안의 시간순 검증으로만 고른다.
+  linear_probe:
+    target: y_1
+    alpha_grid_log10: {start: -2.0, stop: 6.0, step: 0.5}   # 10^start ~ 10^stop
+    validation_fraction_of_train_blocks: 0.2                # 학습 구간의 마지막 20% 블록이 검증 구간
+
+  # 대안해석 점검에서 비교할 변수
+  alternative_checks:
+    top_n_sources: 5
+
+  # 판정 기준 (실행 전에 고정한 값)
+  verdict:
+    embedding_neighbor_r2_max: 0.05        # 임베딩 패널의 이웃 점수 R² 가 모두 이 값 미만
+    numeric_a_neighbor_r2_min: 0.3         # 수치(A) 패널의 이웃 점수 R² 가 이 값 이상
+    probe_ratio_max: 0.10                  # 임베딩 탐침의 표본 외 R² 가 수치(A) 의 이 비율 미만
+
+  # 그림
+  figure:
+    dir_name: figures                      # reports 아래
+    main_file: fig5_projection.png
+    auxiliary_color_file: fig5_projection_log_rv.png
+    block_vector_file: fig5_projection_block_vector.png
+    dpi: 150
+    point_size: 2.5
+    # 한글 글꼴 파일의 경로. 기본값은 null 이고, 그림 안의 글자를 영어로 쓴다 (보고서 본문은 그대로 한국어).
+    # 경로를 적으면 그 파일이 있을 때만 그 글꼴로 한글 라벨을 쓰고, 파일이 없으면 영어 라벨로 그린다.
+    # 예 (WSL): /mnt/c/Windows/Fonts/malgun.ttf
+    korean_font_file: null
+    # 순차 색: 한 가지 색상의 밝음 → 어두움 (낮은 RV → 높은 RV). 구간 수와 길이가 같아야 한다.
+    sequential_colors: ["#84b9f3", "#6aabf1", "#519ced", "#338ced", "#257de0",
+                        "#2370cd", "#1b64be", "#1757ac", "#0f4a96", "#0e3d7e"]
+
+  report_file: fig5_projection.md          # reports 아래
