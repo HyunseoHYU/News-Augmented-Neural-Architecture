@@ -291,7 +291,7 @@ def build_market_blocks(config: dict[str, Any], project_root: Path) -> dict[str,
     kline_interval_length = pd.Timedelta(minutes=kline_interval_minutes)
     expected_obs_per_block = block_minutes // kline_interval_minutes
 
-    # 불완전 블록 처리 규칙은 사용자가 정하기 전까지 구현하지 않는다 (보고만 한다)
+    # 불완전 블록 처리 규칙은 연구자가 정하기 전까지 구현하지 않는다 (보고만 한다)
     if market_config["incomplete_block_policy"] is not None:
         raise NotImplementedError(
             "market.incomplete_block_policy 는 아직 null(보고만)만 지원합니다. "

@@ -100,7 +100,7 @@ def read_sql_dump_news_flags(config: dict[str, Any], project_root: Path) -> pd.D
 def parse_published_at_naive(news_df: pd.DataFrame, config: dict[str, Any]) -> pd.Series:
     """발행 시각 문자열을 시간대 정보가 없는 datetime 으로 바꾼다 (표기 그대로, 변환 없음).
 
-    시간대를 붙이거나 UTC 로 옮기는 일은 사용자가 시간대를 확정한 뒤의 단계에서만 한다.
+    시간대를 붙이거나 UTC 로 옮기는 일은 연구자가 시간대를 확정한 뒤의 단계에서만 한다.
     """
     news_config = config["news"]
     return pd.to_datetime(
